@@ -87,7 +87,7 @@ The second method for getting a locally-saved mobile map package to a Portal for
 ## App Developer Patterns
 Now that the mobile map package has been created and published, it can be downloaded by the app using an authenticated connection.
 
-### Authentication - Android
+### Authentication
 When the mapbook app launches, it checks for the mobile map package (.mmpk) on the device.  The app will attempt to download the mobile map package from Portal. Authentication is handled using Integrated Windows Authentication. When [Portal is set up using IWA](http://server.arcgis.com/en/portal/latest/administer/windows/use-integrated-windows-authentication-with-your-portal.htm), users do not have to sign in to the app, they are automatically signed in using the same accounts they used to log into Windows. 
 The app grabs the authenticated Windows credential and passes it to the ArcGIS Authentication Manager together with the Portal URI to authenticate the user
 ```CS
@@ -139,125 +139,31 @@ The mobile map package contents can be accessed after the mobile map package has
 ```
 
 ### Identify
-As the user taps on a map in the mapbook, the [identify](https://developers.arcgis.com/android/latest/guide/identify-features.htm) operation is used to retrieve all of the data for that location from the map's visible feature layers.  In this mobile map package, every map has multiple feature layers and so the method to identify features in all layers is used.  By extending the [```DefaultMapViewOnTouchListener```](https://developers.arcgis.com/android/latest/api-reference/reference/com/esri/arcgisruntime/mapping/view/DefaultMapViewOnTouchListener.html), the clicked location is used to identify features in the visible layers. 
+As the user taps on a map, the [identify](https://developers.arcgis.com/android/latest/guide/identify-features.htm) operation is used to retrieve all of the data for that location from the map's visible feature layers.  In this mobile map package, every map has multiple feature layers and so the method to identify features in all layers is used.  When the ```MapBookMapView_GeoViewTapped``` event fires, the clicked location is used to identify features in the visible layers. 
 
-```java
-  private class MapTouchListener extends DefaultMapViewOnTouchListener {
+```cs
+// get the tap location in screen units
+Point tapScreenPoint = e.Position;
 
-    public MapTouchListener(final Context context, final MapView mapView) {
-      super(context, mapView);
-    }
+var pixelTolerance = 10;
+var returnPopupsOnly = false;
+var maxLayerResults = 5;
 
-    /**
-     * When a user taps on the map, an identify action is initiated and
-     * any features found are displayed in a callout view.
-     * @param e - MotionEvent
-     * @return boolean
-     */
-    @Override
-    public boolean onSingleTapConfirmed(final MotionEvent e) {
-      // get the screen point where user tapped
-      android.graphics.Point screenPoint = new android.graphics.Point((int) e.getX(), (int) e.getY());
-
-      ListenableFuture<List<IdentifyLayerResult>> identifyLayers = 
-         mMapView.identifyLayersAsync(screenPoint,5d,true);
-
-      identifyLayers.addDoneListener(new Runnable() {
-        @Override
-        public void run() {
-          try {
-         
-            List<IdentifyLayerResult> results = identifyLayers.get();
-  
-            FeatureLayer featureLayer = null;
-            
-            // In this app, we only care about FeatureLayer results
-            if (result.getLayerContent() instanceof FeatureLayer) {
-                for (IdentifyLayerResult result : results){
-                   featureLayer = (FeatureLayer) result.getLayerContent();
-                   // a reference to the feature layer can be used, 
-                   // for example, to select identified features
-                   featureLayer.setSelectionWidth(3.0d); 
-                }
-            }         
- 
-          } catch (InterruptedException | ExecutionException ie) {
-            handleError(ie);
-          }
-        }
-      });
-
-      return super.onSingleTapConfirmed(e);
-    }
-  }
-```
-The API provides the ability to identify multiple layer types, with results being stored in ```Layer.getSubLayerContents```. Developers should note that if they choose to identify other layer types, like ```ArcGISMapImageLayer``` for example, they would need to add that implementation themselves. (**Suggestion**: show an example code snippet demonstrating this).
-
-### Callouts - Android
-The ```MapView's``` [Callout](https://developers.arcgis.com/android/latest/api-reference/reference/com/esri/arcgisruntime/mapping/view/Callout.html) widget is used to display details about the identified features.  A ```Callout``` displays an Android View that contains text and/or other content. The behavior of the ```Callout``` is managed by the ```MapView``` but the callout's style can be modified as needed using the [```Callout.Style```](https://developers.arcgis.com/android/latest/api-reference/reference/com/esri/arcgisruntime/mapping/view/Callout.Style.html) class.  [```CalloutOut.ShowOptions```](https://developers.arcgis.com/android/latest/api-reference/reference/com/esri/arcgisruntime/mapping/view/Callout.ShowOptions.html) is used to control how the ```Callout``` is displayed (e.g. animation and centering behaviors).
-
-```java
-    // Get the callout from the MapView
-    mCallout = mMapView.getCallout();
-
-    // Create a style for the Callout
-    callout.Style style = new Callout.Style(getContext());
-
-    // Optionally set the dimensions
-    style.setMinWidth(350);
-    style.setMaxWidth(350);
-
-    // Specify where to position the leader
-    style.setLeaderPosition(Callout.Style.LeaderPosition.UPPER_MIDDLE);
-
-    // Sets the location of the callout by specifying a Point in map coordinates. 
-    // This is the Point the callout leader points to.
-    mCallout.setLocation(resultPoint);
-
-    // The calloutContent is a View you construct.
-    // Content for the callout may be obtained 
-    // from the FeatureLayer popups (see below)
-
-    View calloutContent = customizedContent();
-    mCallout.setContent(calloutContent);
-
-    // Animate the display, but don't recenter the MapView when Callout is shown.
-    mCallout.setShowOptions(new Callout.ShowOptions(true,false,false));
-
-    mCallout.setStyle(style);
-
-    mCallout.show();
+// identify all layers in the MapView, passing the tap point, tolerance, types to return, and max results
+IReadOnlyList<IdentifyLayerResult> idLayerResults = await this.MapBookMapView.IdentifyLayersAsync(tapScreenPoint, pixelTolerance, returnPopupsOnly, maxLayerResults);
+this.ViewModel.IdentifyCommand.Execute(idLayerResults);
 ```
 
-Content for the callout comes from popups that have been configured in the map. 
+The API provides the ability to identify multiple layer types, with results being stored in an ```IReadOnlyList<IdentifyLayerResult>```. Developers should note that if they choose to identify other layer types, like ```ArcGISMapImageLayer``` for example, they would need to add that implementation themselves. 
 
-```java
-      if (result.getLayerContent() instanceof FeatureLayer) {
-        featureLayer = (FeatureLayer) result.getLayerContent();
-        List<Popup> popups = result.getPopups();
-      
-        for (final Popup popup : popups){
-            PopupManager mPopupManager = new PopupManager(mContext, popup);
-            List<Entry> entries = new ArrayList<>();
-            List<PopupField> fields = mPopupManager.getDisplayedFields();
-            for (PopupField field : fields) {
-              Field.Type fieldType = mPopupManager.getFieldType(field);
-              Object fieldValue = mPopupManager.getFieldValue(field);
-              String fieldLabel = field.getLabel();
-            }
-        }
-      }
-```
-![](https://devtopia.esri.com/runtime/example-apps/blob/master/callout.jpg)
-
-### Side Panel - WPF
+### Identify Side Panel
 The information returned from the Identify call is displayed in a side panel. The panel appears when the user identifies one or multiple features, and is dismissed by tapping the x in the top right corner of the panel, or by tapping anywhere on the map where no identifiable features exist. The panel is contained in a StackPanel that is bound to the list of returned identified features. It's visibility is determined thought a ```CountVisibilityConverter``` which sets the visibility of the panel to false if the count of the identified features is zero. 
 
 The navigation arrows' visibility is also bound through the ```CountVisibilityConverter```, dismissing them if only one feature has been identified. 
 
 A second vertical StackPanel contained within the previsouly mentioned StackPanel, contains the data for the identified feature. A ListView with attributes if bound to the ```ActiveIdentifiedFeature.IdentifiedGeoElement.Attributes``` property in the MapViewModel. Tapping the ⬅️ or the ➡️ navigation arrows causes the ```ActiveIdentifiedFeature``` to change which through ```OnPropertyChanged``` triggers the binding to change the content of the ListView to the newly active feature. 
 
-### TOC and Legends - WPF
+### TOC and Legend
 For the purpose of this app, the Table of Contents and the Legend have been combined into one control. Using the WPF toolkit, a TOC with legend is implemented by binding the ```TableOfContents``` toolkit control to the ```MapView``` containing the active map. The ```ShowLegend``` boolean attribute determined if the legend (symbology) is displayed within the Table of Contents. By default, the TOC toolkit control has the default WPF style but it can be styled to match the application's Modern UI style. 
 ```xml
 <esriUI:TableOfContents GeoView="{Binding ElementName=MapBookMapView}" ShowLegend="True"  
@@ -340,32 +246,8 @@ public ICommand ZoomToBookmarkCommand
 ``` 
 ## Platform Patterns
 
-### Android
 
-#### Storing credentials on the device
-
-When it comes to securing personal information on an Android mobile device, the best option is to never store it on the device in the first place.  If sensitive data needs to be stored, then every precaution and best practice should be employed to make the data as secure as possible. To enable the best user experience in the mapbook app, 
-the app stores credentials on the device upon downloading the mapbook from AGOL.  The stored credentials are subsequently used to check for updated mapbook versions. In this app, we demonstrate a pattern for securing credentials using Shared Preferences.  This only one of many ways to approach storing secure data on Android and it is not immune to malicious threats, especially if the device is rooted.  When choosing to store credentials on the device, it's important to consider the context of the mobile app, the environment in which it's used, the physical security of the device, and the data in your organization.  
-
-Steps
- 1. Use Android Keystore to manage keys used for encryption.
- 2. Using keys from key store, encrypt data on device.
- 3. Store encrypted data in the SharedPreferences.
-
-User credentials are stored the first time the user downloads the mapbook from AGOL.  The app uses the credentials to check for updates the AGOL mapbook.  If an updated mapbook is available, the app will notify the user that a newer version is available and offer to download the latest version.
-
-
-
-
-
-### WPF
-
-#### Using Windows Authentication (Mara)
 
 ## App Architecture
-
-### Android
-
-### WPF
 
 #### MVVM
