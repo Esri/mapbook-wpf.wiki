@@ -6,7 +6,7 @@ Create [mobile map packages](http://pro.arcgis.com/en/pro-app/help/sharing/overv
 
 ## Description 
 
-Learn how to create and share mobile map packages so that you can take your organization's maps offline and view them in the field with an a WPF tablet application.  This example demonstrates how to:
+Learn how to create and share mobile map packages so that you can take your organization's maps offline and view them in the field with a WPF application.  This example demonstrates how to:
  - Create and share a mobile map package
  - Download the mobile map package from an organization using authenticated access
  - Display a table of contents (TOC) and legend
@@ -215,6 +215,31 @@ private async Task GetSearchedLocationAsync(string searchString)
     var bestMatch = matches.FirstOrDefault();
 }
 ```
+### Clearing Graphics
+There are multiple UX patterns when it comes to clearing searches and pins off a map. Explored options include:
+- Clear pin and selection when user taps on map
+- Clear pin when user closes the Search box 
+- Clear selection when user closes the Identify panel
+- Separate Clear button to handle clearing of both map pin and selection
+The decision was made to go with the separate Clear button as this allowed the user to close all panels and still be able to look at the data selected.
+
+```cs
+private void ClearGraphicsAndSelections()
+{
+	foreach (var graphicsOverlay in this.GraphicsOverlays)
+	{
+		graphicsOverlay.Graphics.Clear();
+	}
+
+	foreach (var featureLayer in this.Map.OperationalLayers.OfType<FeatureLayer>())
+	{
+		featureLayer.ClearSelection();
+	}
+
+	this.IdentifyModelsList.Clear();
+	this.SearchText = string.Empty;
+}
+```
 
 ### Bookmarks
 The bookmarks implementation is a very straight forward. A ListView is bound to the Bookmarks property of the active Map. When a Bookmark is selected, the ```ZoomToBookmarkCommand``` on the ```MapViewModel``` sets the Viewpoint property to the Bookmark's Viewpoint
@@ -244,7 +269,6 @@ public ICommand ZoomToBookmarkCommand
     }
 }
 ``` 
-## Platform Patterns
 
 
 
