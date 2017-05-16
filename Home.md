@@ -273,5 +273,44 @@ public ICommand ZoomToBookmarkCommand
 
 
 ## App Architecture
+The app is built using the [MVVM Pattern](https://msdn.microsoft.com/en-us/library/hh848246.aspx). The UI is contained in the app's Views, while the business logic is stored in the ViewModels and the objects are stored in Models. The app makes use of properties, bindings and commands to pass information between the views and viewmodels. 
 
-#### MVVM
+The tablet-like UI and Navigation is not typical to a desktop WPF application but was created to support both desktops and tablet devices with touch screens. The app is structured as one container with multiple child views that get switched based on the user's interaction with the app. 
+
+```xml
+<Window.Resources>
+	<DataTemplate DataType="{x:Type viewmodels:DownloadViewModel}">
+		<local:DownloadView />
+	</DataTemplate>
+	<DataTemplate DataType="{x:Type viewmodels:MainViewModel}">
+		<local:MainView />
+	</DataTemplate>
+	<DataTemplate DataType="{x:Type viewmodels:MapViewModel}">
+		<local:MapView />
+	</DataTemplate>
+</Window.Resources>
+
+<!-- View model for the active user control -->
+<ContentControl Content="{Binding DisplayViewModel}"/>
+```
+When the app first loads, a singleton instance of the ```AppViewModel``` is created and the ```DownloadView``` is set as the active view. 
+
+```cs
+// Test if AppViewModel singleton instance exists
+if (AppViewModel.Instance == null)
+{
+	// Set data context for the main screen and load main screen
+	AppViewModel.Instance = AppViewModel.Create();
+	this.DataContext = AppViewModel.Instance;
+}
+
+// Make instance of the DownloadViewModel and set it as datacontext.
+// This will set the active view as the DownloadView
+try
+{
+	var downloadViewModel = new DownloadViewModel();
+	AppViewModel.Instance.DisplayViewModel = downloadViewModel;
+	await downloadViewModel.ConnectToPortalAsync();
+}
+```
+When the Mobile Map Package has been downloaded, the app switches the active ```AppViewModel.Instance.DisplayViewModel = new MainViewModel();```
