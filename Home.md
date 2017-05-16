@@ -313,4 +313,20 @@ try
 	await downloadViewModel.ConnectToPortalAsync();
 }
 ```
-When the Mobile Map Package has been downloaded, the app switches the active ```AppViewModel.Instance.DisplayViewModel = new MainViewModel();```
+When the Mobile Map Package has been downloaded, the app switches the active view ```AppViewModel.Instance.DisplayViewModel = new MainViewModel();```
+
+
+## App Customization
+Since all settings are stored in a config file, modifying the app to work with a different mobile map package only requires some XML changes. Open the ```OfflineMapBook.exe.config``` file located in the ```bin\Release``` folder and change the following three items to fit your needs. These changes will take effect immediately and will not require a recompile of the app. 
+
+```xml
+<setting name="MmpkFileName" serializeAs="String">
+	<value>OfflineMapbookTest.mmpk</value>
+</setting>
+<setting name="PortalUri" serializeAs="String">
+	<value>https://rpubs120027.ags.esri.com/portal/sharing/rest</value>
+</setting>
+<setting name="PortalItemID" serializeAs="String">
+	<value>700c2669976749d6abb323743256f6ae</value>
+</setting>
+```
