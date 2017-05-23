@@ -88,6 +88,10 @@ The second method for getting a locally-saved mobile map package to a Portal for
 Now that the mobile map package has been created and published, it can be downloaded by the app using an authenticated connection.
 
 ### Authentication
+
+#### OAuth
+To create clientID, Client secret and redirect URI, go to developer.arcgis.com and login. Click on Dashboard and then click "Create a new app". Give it title, tags and a description and click Register New Application. This will take you to a page with your new ClientID, ClientSecret. Click on Authentication to set your RedirectURI
+
 When the mapbook app launches, it checks for the mobile map package (.mmpk) on the device.  The app will attempt to download the mobile map package from Portal. Authentication is handled using Integrated Windows Authentication. When [Portal is set up using IWA](http://server.arcgis.com/en/portal/latest/administer/windows/use-integrated-windows-authentication-with-your-portal.htm), users do not have to sign in to the app, they are automatically signed in using the same accounts they used to log into Windows. 
 The app grabs the authenticated Windows credential and passes it to the ArcGIS Authentication Manager together with the Portal URI to authenticate the user
 ```CS
