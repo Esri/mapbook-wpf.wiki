@@ -1,8 +1,7 @@
-**[this is a draft wiki page that is still in progress...]**
-
-# Offline Mapbook
-
-Create [mobile map packages](http://pro.arcgis.com/en/pro-app/help/sharing/overview/mobile-map-package.htm) with [ArcGIS Pro](http://pro.arcgis.com/en/pro-app/help/sharing/overview/mobile-map-package.htm#ESRI_SECTION1_1E51ECF0BC1741DAA3EB6F9FF671FA35) and use your maps offline using the [ArcGIS Runtime SDKs](https://developers.arcgis.com/arcgis-runtime/)!
+---
+ Offline Mapbook for WPF
+---
+Create mobile map packages with ArcGIS Pro and use your maps offline using the ArcGIS Runtime SDK!
 
 ## Description 
 
@@ -13,6 +12,44 @@ Learn how to create and share mobile map packages so that you can take your orga
  - Identify multiple features and display popup data within a side panel
  - Use locators to Search
  - Show bookmarks
+
+## Application Workflow
+The app starts by prompting the new user for a location to store the mobile map package. This location can be a secure location on the user's local profile or a public location on a shared drive. The only requirement is that the user has write access to the location
+
+<img src="/example-apps/mapbook-wpf/img/browse.png" />
+
+Once a valid location is selected, the user is prompted with a login screen to authenticate into ArcGIS Online in order to download the mobile map package. The app provides workflows for no security, OAuth2 security and IWA. See the [Authentication](#authentication) section below for details.
+
+<img src="/example-apps/mapbook-wpf/img/login.png" />
+
+After successful authentication, the mobile map package downloads from ArcGIS Online into the folder specified by the user. 
+
+<img src="/example-apps/mapbook-wpf/img/Downloading.png" />
+
+When the download completes, the app opens on the main page, displaying the contents of the mobile map package. The example mmpk contains 3 maps belonging to the fictional Naperville Water Company. 
+On the left of the screen, there are details about the mmpk, such as title, description, number of maps, modification date and download date. These date are used by the app to insure the user always has the latest version of the mmpk. The Logout button causes the user to be signed out of ArcGIS Online and the mmpk to be deleted. 
+
+<img src="/example-apps/mapbook-wpf/img/MainScreen.png" />
+
+On the right, information about each of the 3 maps is displayed. Clicking on the map thumbnail opens the map. 
+
+<img src="/example-apps/mapbook-wpf/img/MapScreen.png" />
+
+The map has a toolbar at the top with buttons:
+- Back - takes user back to the main screen
+- Clear - clears all selections and searches
+- Bookmarks - displays a list of bookmarks that the user can select from 
+- Search - opens a search box and allows user to search map based on locator configuration (address points, valves, pipes and mains)
+- Table of Contents - shows layers in the map and allows users to turn layer visibility on/off
+
+<img src="/example-apps/mapbook-wpf/img/Search.png" />
+<img src="/example-apps/mapbook-wpf/img/TOC.png" />
+
+The user can also Identify a feature by tapping on the map. This brings up a list of the attributes of that feature and the user can scroll between features if the location tapped happened to contain multiple features. 
+
+<img src="/example-apps/mapbook-wpf/img/Identify.png" />
+
+The workflow described above pertains to the mobile map package provided as an example with this application. However, the app is fully configurable and customizable so the developer can use a different mobile map package with minimal modifications needed. See the remainder of this doc on how to make this app your own.  
 
 ## Data Preparation
 
@@ -89,12 +126,30 @@ Now that the mobile map package has been created and published, it can be downlo
 
 ### Authentication
 
-#### OAuth
-To create clientID, Client secret and redirect URI, go to developer.arcgis.com and login. Click on Dashboard and then click "Create a new app". Give it title, tags and a description and click Register New Application. This will take you to a page with your new ClientID, ClientSecret. Click on Authentication to set your RedirectURI
+When the mapbook app launches, it checks for the mobile map package (.mmpk) on the device.  The app will attempt to download the mobile map package from Portal. Two different options are available in this app for authentication: Integrated WIndows Authentication (IWA) and OAuth2. Chooseing the authentication type is done by setting the option in the applications's Settings file. It is then handled in a switch inside the ```DownloadViewModel```
 
-Guide page about Oauth: https://developers.arcgis.com/net/latest/wpf/guide/use-the-authentication-manager.htm
+```CS
+switch (Settings.Default.AuthenticationType)
+{
+    // For Portal with IWA authentication enabled
+    case "IWA":
+        ...
+        break;
 
-When the mapbook app launches, it checks for the mobile map package (.mmpk) on the device.  The app will attempt to download the mobile map package from Portal. Authentication is handled using Integrated Windows Authentication. When [Portal is set up using IWA](http://server.arcgis.com/en/portal/latest/administer/windows/use-integrated-windows-authentication-with-your-portal.htm), users do not have to sign in to the app, they are automatically signed in using the same accounts they used to log into Windows. 
+    // For Portal with OAuth authentication enabled
+    case "OAuth":
+        ...
+        break;
+
+    // For Portal with no authentication enabled.
+    case "None":
+    default:
+        break;
+}
+```
+
+#### IWA
+When [Portal is set up using IWA](http://server.arcgis.com/en/portal/latest/administer/windows/use-integrated-windows-authentication-with-your-portal.htm), users do not have to sign in to the app, they are automatically signed in using the same accounts they used to log into Windows. 
 The app grabs the authenticated Windows credential and passes it to the ArcGIS Authentication Manager together with the Portal URI to authenticate the user
 ```CS
 // Get default credential for the authenticated Windows user
@@ -110,6 +165,24 @@ ArcGISNetworkCredential arcGisCredential = new ArcGISNetworkCredential
 // Add the credential to the AuthenticationManager
 Esri.ArcGISRuntime.Security.AuthenticationManager.Current.AddCredential(arcGisCredential);
 ```
+
+#### OAuth 2
+
+The default option for the app is OAuth authentication. The app prompts the user for their organization’s ArcGIS Online credentials used to obtain a token later consumed by the Portal. The [ArcGIS Runtime API documentation](https://developers.arcgis.com/net/latest/wpf/guide/use-the-authentication-manager.htm) provides a detailed explanation on how to use the Authentication Manager to handle authentication in the app. 
+
+For an application to use this pattern, follow these [guides](https://developers.arcgis.com/authentication/signing-in-arcgis-online-users/) to register your app. Then record the ```OAuthClientID```, ```OAuthClientSecret``` and ```OAuthRedirectUri``` in the app's Settings file. At the user's first login, an ```OAuthRefreshToken``` is generated. The app encrypts the ```OAuthRefreshToken``` using a predefined salt and current user scope. This prevents threads not running under the current user from decrypting the data. The encrypted ```OAuthRefreshToken``` is then stored inside the app's Settings file. The ```OAuthRefreshToken``` is then used to automatically authenticate the user in future instances of the app, eliminating the need to login every time. 
+
+```CS
+// Encrypt and save refresh token
+var token = ProtectedData.Protect(
+        System.Text.Encoding.Unicode.GetBytes(credential.OAuthRefreshToken),
+        entropy,
+        DataProtectionScope.CurrentUser);
+Settings.Default.OAuthRefreshToken = Convert.ToBase64String(token);
+Settings.Default.Save();
+```
+
+**Security Disclaimer:** While the above pattern is very common, it is important to understand the risk associated with storing the refresh token. Decompiling .NET applications is trivial and so retrieving the salt would not pose much of a challenge for an individual looking to compromise the security of the application. The addition of the data protection scope increases security, unless the account itself is compromised. The safest option would be not to use this pattern at all and to have the user login every time they use the app. 
 
 ### Mobile Map Packages
 The offline mapbook in the app uses a [mobile map package](http://pro.arcgis.com/en/pro-app/help/sharing/overview/mobile-map-package.htm) composed of a locator and several maps. Each map contains a vector tile package representing base data, feature layers consisting of feature data about water systems and address points, and bookmarked viewpoints.
@@ -162,6 +235,7 @@ this.ViewModel.IdentifyCommand.Execute(idLayerResults);
 
 The API provides the ability to identify multiple layer types, with results being stored in an ```IReadOnlyList<IdentifyLayerResult>```. Developers should note that if they choose to identify other layer types, like ```ArcGISMapImageLayer``` for example, they would need to add that implementation themselves. 
 
+
 ### Identify Side Panel
 The information returned from the Identify call is displayed in a side panel. The panel appears when the user identifies one or multiple features, and is dismissed by tapping the x in the top right corner of the panel, or by tapping anywhere on the map where no identifiable features exist. The panel is contained in a StackPanel that is bound to the list of returned identified features. It's visibility is determined thought a ```CountVisibilityConverter``` which sets the visibility of the panel to false if the count of the identified features is zero. 
 
@@ -181,6 +255,7 @@ For the purpose of this app, the Table of Contents and the Legend have been comb
 
 ### Locator & Search
 Location search is performed in the app through the use of predefined Locators. Distinction should be made between a Feature Search and a Locator Search. The Feature Search, which is not available in this application, searches for features based on predetermined attributes and it returns the entire GeoElement. The Locator Search, is used to search for a feature based on predefined attributes and returns a location (point) which coincides with the feature's label point. 
+
 
 A TextBox control bound to a ```SearchText``` property allows user to input the search string. As the ```SearchText``` changes, autosuggestions are generated using the Locator's suggestions capabilities (if enabled when created in Pro)
 ```cs
@@ -276,8 +351,6 @@ public ICommand ZoomToBookmarkCommand
 }
 ``` 
 
-
-
 ## App Architecture
 The app is built using the [MVVM Pattern](https://msdn.microsoft.com/en-us/library/hh848246.aspx). The UI is contained in the app's Views, while the business logic is stored in the ViewModels and the objects are stored in Models. The app makes use of properties, bindings and commands to pass information between the views and viewmodels. 
 
@@ -323,16 +396,22 @@ When the Mobile Map Package has been downloaded, the app switches the active vie
 
 
 ## App Customization
-Since all settings are stored in a config file, modifying the app to work with a different mobile map package only requires some XML changes. Open the ```OfflineMapBook.exe.config``` file located in the ```bin\Release``` folder and change the following three items to fit your needs. These changes will take effect immediately and will not require a recompile of the app. 
+Since all settings are stored in a config file, modifying the app to work with a different mobile map package only requires some XML changes. Open the ```OfflineMapBook.exe.config``` file located in the ```bin\Release``` folder and change some or all of the settings listed below to fit your needs. These changes will take effect immediately and will not require a recompile of the app. 
 
-```xml
-<setting name="MmpkFileName" serializeAs="String">
-	<value>OfflineMapbookTest.mmpk</value>
-</setting>
-<setting name="PortalUri" serializeAs="String">
-	<value>https://rpubs120027.ags.esri.com/portal/sharing/rest</value>
-</setting>
-<setting name="PortalItemID" serializeAs="String">
-	<value>700c2669976749d6abb323743256f6ae</value>
-</setting>
-```
+```MmpkFileName``` - the name of the mobile map package as it appears in ArcGIS Online. This will include the .mmpk extension
+
+```PortalUri``` - the URL of the sharing rest endpoint  ArcGIS Online or Portal instance that stores the mobile map package. Example, if you access the mmpk in the browser by going to *http://runtime.maps.arcgis.com/home/item.html?id=219e6bc23dc64b3696ab6bc4f09deadb*, then your PortlaUri will be *http://runtime.maps.arcgis.com/sharing/rest*
+
+```PortalItemID``` - the ID of the mmpk as it is stored in ArcGIS Online or Portal. In the above example the ID is *219e6bc23dc64b3696ab6bc4f09deadb*
+
+```AuthenticationType``` - represents the type of authentication used by the app. The supported options are: **IWA**, **OAuth** or **None**
+
+```OAuthClientID```, ```OAuthClientSecret``` and ```OAuthRedirectUri``` - Only valid if ```AuthenticationType``` is set to **OAuth**. These settings are retrieved when the developer [registers the app](https://developers.arcgis.com/authentication/signing-in-arcgis-online-users/)
+
+The following settings present in the Settings file are set by the application itself and **should not be modified** by the developer:
+
+```DownloadPath``` - respresents the path where the mmpk is downloaded and is selected by the user the very first time they run the app
+
+```MapPinHeight``` - this is the height of the pin used in the app when searching for a feature. It can be changed, if the developer wishes to show a smaller or larger pin
+
+```OAuthRefreshToken``` - the encrypted refresh token generated by the Authentication Manager. 
